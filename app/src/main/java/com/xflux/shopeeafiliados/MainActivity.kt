@@ -30,8 +30,8 @@ class MainActivity : ComponentActivity() {
             val exportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri: Uri? ->
                 if (uri != null) try {
                     val csv = buildString {
-                        appendLine("data;cliques;pedidos;itens;vendas;comissao")
-                        rows.forEach { r -> appendLine("${r.date};${r.clicks};${r.orders};${r.items};${r.sales.toString().replace(".", ",")};${r.commission.toString().replace(".", ",")}") }
+                        appendLine("data;cliques;pedidos;itens;vendas;comissao;novos_compradores")
+                        rows.forEach { r -> appendLine("${r.date};${r.clicks};${r.orders};${r.items};${r.sales.toString().replace(".", ",")};${r.commission.toString().replace(".", ",")};${r.newBuyers}") }
                     }
                     contentResolver.openOutputStream(uri)?.use { it.write(csv.toByteArray(Charsets.UTF_8)) }
                     error = null
