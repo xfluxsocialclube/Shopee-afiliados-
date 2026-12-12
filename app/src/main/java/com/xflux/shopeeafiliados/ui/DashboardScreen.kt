@@ -67,6 +67,24 @@ fun DashboardScreen(rows: List<DailyMetric>, onImport: () -> Unit, error: String
                 }
             }
             item {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    MetricCard("Itens vendidos", total.items.toString(), Icons.Default.ShoppingBag, Modifier.weight(1f), Color(0xFFB18CFF))
+                    MetricCard("Ticket médio", br.format(total.averageOrderValue), Icons.Default.Payments, Modifier.weight(1f), Color(0xFFFFC46B))
+                }
+            }
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF141F31)), shape = RoundedCornerShape(18.dp)) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text("Leitura do desempenho", color = Color.White, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.height(8.dp))
+                        val bestDay = rows.maxByOrNull { it.commission }
+                        Text(if (rows.isEmpty()) "Importe seus relatórios para receber análises automáticas." else "Você vendeu ${total.items} itens em ${rows.size} registros. Seu melhor dia em comissão foi ${bestDay?.date ?: "-"}, com ${br.format(bestDay?.commission ?: 0.0)}.", color = muted, fontSize = 13.sp)
+                        Spacer(Modifier.height(8.dp))
+                        Text(if (total.clicks == 0) "Ainda não há cliques suficientes para calcular a conversão." else if (total.conversionRate >= 3.0) "Sua conversão está acima de 3%. Continue monitorando a qualidade dos produtos e conteúdos." else "Acompanhe a conversão e teste chamadas, produtos e vídeos diferentes para melhorar o resultado.", color = Color(0xFFB9C9DF), fontSize = 12.sp)
+                    }
+                }
+            }
+            item {
                 Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF141F31)), shape = RoundedCornerShape(18.dp)) {
                     Column(Modifier.padding(16.dp)) {
                         Text("Conversão", color = muted, fontSize = 13.sp)
