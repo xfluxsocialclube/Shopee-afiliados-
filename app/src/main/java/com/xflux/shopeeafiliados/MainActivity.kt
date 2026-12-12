@@ -24,6 +24,8 @@ class MainActivity : ComponentActivity() {
         val store = MetricsStore(this)
         setContent {
             var rows by remember { mutableStateOf(store.load()) }
+            val goalPrefs = remember { getSharedPreferences("xflux_goals", MODE_PRIVATE) }
+            var commissionGoal by remember { mutableStateOf(goalPrefs.getFloat("commission_goal", 1000f).toDouble()) }
             var error by remember { mutableStateOf<String?>(null) }
             val exportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri: Uri? ->
                 if (uri != null) try {
@@ -46,7 +48,7 @@ class MainActivity : ComponentActivity() {
             }
             XfluxTheme {
                 DashboardScreen(rows = rows, onImport = { picker.launch(arrayOf("text/*", "text/csv", "application/vnd.ms-excel")) },
-                    onExport = { exportPicker.launch("XFLUX-Shopee-relatorio.csv") }, error = error, onDismissError = { error = null })
+                    onExport = { exportPicker.launch("XFLUX-Shopee-relatorio.csv") }, error = error, onDismissError = { error = null }, commissionGoal = commissionGoal, onGoalChange = { newGoal -> commissionGoal = newGoal; goalPrefs.edit().putFloat("commission_goal", newGoal.toFloat()).apply() })
             }
         }
     }
