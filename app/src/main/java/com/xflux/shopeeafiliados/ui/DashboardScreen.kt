@@ -30,7 +30,7 @@ private val muted = Color(0xFF9EACC2)
 private val green = Color(0xFF36D399)
 
 @Composable
-fun DashboardScreen(rows: List<DailyMetric>, onImport: () -> Unit, error: String?, onDismissError: () -> Unit) {
+fun DashboardScreen(rows: List<DailyMetric>, onImport: () -> Unit, onExport: () -> Unit, error: String?, onDismissError: () -> Unit) {
     val total = AffiliateSummary(
         clicks = rows.sumOf { it.clicks }, orders = rows.sumOf { it.orders },
         items = rows.sumOf { it.items }, sales = rows.sumOf { it.sales },
@@ -46,6 +46,9 @@ fun DashboardScreen(rows: List<DailyMetric>, onImport: () -> Unit, error: String
                 Spacer(Modifier.height(8.dp))
                 Button(onClick = onImport, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
                     Icon(Icons.Default.CloudUpload, null); Spacer(Modifier.width(8.dp)); Text("IMPORTAR RELATÓRIO CSV")
+                }
+                OutlinedButton(onClick = onExport, enabled = rows.isNotEmpty(), modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                    Text("EXPORTAR MEUS DADOS EM CSV")
                 }
                 if (error != null) {
                     Spacer(Modifier.height(6.dp))
