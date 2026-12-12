@@ -48,7 +48,7 @@ fun DashboardScreen(rows: List<DailyMetric>, onImport: () -> Unit, onExport: () 
     val total = AffiliateSummary(
         clicks = periodRows.sumOf { it.clicks }, orders = periodRows.sumOf { it.orders },
         items = periodRows.sumOf { it.items }, sales = periodRows.sumOf { it.sales },
-        commission = periodRows.sumOf { it.commission }
+        commission = periodRows.sumOf { it.commission }, newBuyers = periodRows.sumOf { it.newBuyers }
     )
     Scaffold(containerColor = Color(0xFF0B1220)) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -77,6 +77,12 @@ fun DashboardScreen(rows: List<DailyMetric>, onImport: () -> Unit, onExport: () 
                     listOf("7 dias", "14 dias", "30 dias", "Tudo").forEach { range ->
                         FilterChip(selected = selectedRange == range, onClick = { selectedRange = range }, label = { Text(range, fontSize = 10.sp) })
                     }
+                }
+            }
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    MetricCard("Novos compradores", total.newBuyers.toString(), Icons.Default.ShoppingBag, Modifier.weight(1f), Color(0xFFB18CFF))
+                    MetricCard("Conversão", String.format(Locale("pt", "BR"), "%.2f%%", total.conversionRate), Icons.Default.Insights, Modifier.weight(1f), Color(0xFF38BDF8))
                 }
             }
             item {
