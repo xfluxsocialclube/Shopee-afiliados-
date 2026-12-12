@@ -80,12 +80,6 @@ fun DashboardScreen(rows: List<DailyMetric>, onImport: () -> Unit, onExport: () 
                 }
             }
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                    MetricCard("Novos compradores", total.newBuyers.toString(), Icons.Default.ShoppingBag, Modifier.weight(1f), Color(0xFFB18CFF))
-                    MetricCard("Conversão", String.format(Locale("pt", "BR"), "%.2f%%", total.conversionRate), Icons.Default.Insights, Modifier.weight(1f), Color(0xFF38BDF8))
-                }
-            }
-            item {
                 Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF141F31)), shape = RoundedCornerShape(16.dp)) {
                     Column(Modifier.fillMaxWidth().padding(13.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -136,6 +130,11 @@ fun DashboardScreen(rows: List<DailyMetric>, onImport: () -> Unit, onExport: () 
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF141F31)), shape = RoundedCornerShape(16.dp)) {
                     Column(Modifier.padding(13.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                            MetricCard("Novos compradores", total.newBuyers.toString(), Icons.Default.ShoppingBag, Modifier.weight(1f), Color(0xFFB18CFF))
+                            MetricCard("Conversão", String.format(Locale("pt", "BR"), "%.2f%%", total.conversionRate), Icons.Default.Insights, Modifier.weight(1f), Color(0xFF38BDF8))
+                        }
+                        Spacer(Modifier.height(10.dp))
                         Text("Leitura do desempenho", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.height(7.dp))
                         val bestDay = periodRows.maxByOrNull { it.commission }
