@@ -25,6 +25,16 @@ class MainActivity : ComponentActivity() {
         setContent {
             var rows by remember { mutableStateOf(store.load()) }
             var error by remember { mutableStateOf<String?>(null) }
+            val exportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri: Uri? ->
+                if (uri != null) try {
+                    val csv = buildString {
+                        appendLine("data;cliques;pedidos;itens;vendas;comissao")
+                        rows.forEach { r -> appendLine("${r.date};${r.clicks};${r.orders};${r.items};${r.sales.toString().replace(".", ",")};${r.commission.toString().replace(".", ",")}") }
+                    }
+                    contentResolver.openOutputStream(uri)?.use { it.write(csv.toByteArray(Charsets.UTF_8)) }
+                    error = null
+                } catch (e: Exception) { error = e.message ?: "Falha ao exportar CSV." }
+            }
             val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
                 if (uri != null) try {
                     contentResolver.openInputStream(uri)?.use { stream ->
@@ -36,7 +46,7 @@ class MainActivity : ComponentActivity() {
             }
             XfluxTheme {
                 DashboardScreen(rows = rows, onImport = { picker.launch(arrayOf("text/*", "text/csv", "application/vnd.ms-excel")) },
-                    error = error, onDismissError = { error = null })
+                    onExport = { exportPicker.launch("XFLUX-Shopee-relatorio.csv") }, error = error, onDismissError = { error = null })
             }
         }
     }
