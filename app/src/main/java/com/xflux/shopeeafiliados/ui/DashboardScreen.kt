@@ -13,6 +13,7 @@ import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,9 +35,11 @@ private val muted = Color(0xFF9EACC2)
 private val green = Color(0xFF36D399)
 
 @Composable
-fun DashboardScreen(rows: List<DailyMetric>, onImport: () -> Unit, onExport: () -> Unit, error: String?, onDismissError: () -> Unit) {
+fun DashboardScreen(rows: List<DailyMetric>, onImport: () -> Unit, onExport: () -> Unit, error: String?, onDismissError: () -> Unit, commissionGoal: Double, onGoalChange: (Double) -> Unit) {
     var selectedRange by remember { mutableStateOf("30 dias") }
     var selectedChart by remember { mutableStateOf("Comissão") }
+    var showGoalDialog by remember { mutableStateOf(false) }
+    var goalInput by remember { mutableStateOf(commissionGoal.toString()) }
     val periodRows = when (selectedRange) {
         "7 dias" -> rows.takeLast(7)
         "14 dias" -> rows.takeLast(14)
@@ -76,7 +79,37 @@ fun DashboardScreen(rows: List<DailyMetric>, onImport: () -> Unit, onExport: () 
                     }
                 }
             }
+item {
+                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF141F31)), shape = RoundedCornerShape(18.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Meta de comissão", color = Color.White, fontWeight = FontWeight.SemiBold)
+                            TextButton(onClick = { goalInput = commissionGoal.toString(); showGoalDialog = true }) { Text("Editar meta") }
+                        }
+                        val progress = if (commissionGoal > 0) (total.commission / commissionGoal).toFloat().coerceIn(0f, 1f) else 0f
+                        Text("${br.format(total.commission)} de ${br.format(commissionGoal)}", color = green, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp), color = green, trackColor = Color(0xFF26354B))
+                        Text("${String.format(Locale("pt", "BR"), "%.0f", progress * 100)}% da meta alcançada neste período.", color = muted, fontSize = 12.sp)
+                    }
+                }
+                if (showGoalDialog) {
+                    AlertDialog(
+                        onDismissRequest = { showGoalDialog = false },
+                        title = { Text("Definir meta de comissão") },
+                        text = {
+                            OutlinedTextField(value = goalInput, onValueChange = { goalInput = it.filter { ch -> ch.isDigit() || ch == ',' || ch == '.' } }, label = { Text("Meta em R$") }, singleLine = true, keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                        },
+                        confirmButton = { TextButton(onClick = {
+                            val parsed = goalInput.replace(".", "").replace(",", ".").toDoubleOrNull()
+                            if (parsed != null && parsed > 0) onGoalChange(parsed)
+                            showGoalDialog = false
+                        }) { Text("Salvar") } },
+                        dismissButton = { TextButton(onClick = { showGoalDialog = false }) { Text("Cancelar") } }
+                    )
+                }
+            }
             item { SectionTitle("RESUMO DO PERÍODO") }
+
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     MetricCard("Comissão", br.format(total.commission), Icons.Default.Payments, Modifier.weight(1f), green)
