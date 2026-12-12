@@ -8,34 +8,41 @@ import java.text.Normalizer
 object CsvImporter {
     fun read(input: InputStream): List<DailyMetric> {
         val lines = BufferedReader(InputStreamReader(input, Charsets.UTF_8))
-            .readLines()
-            .filter { it.isNotBlank() }
+            .readLines().filter { it.isNotBlank() }
         if (lines.size < 2) return emptyList()
 
-        val delimiter = if (lines.first().count { it == ';' } > lines.first().count { it == ',' }) ';' else ','
-        // Shopee exports UTF-8 CSV with a BOM, which must be removed before matching the first header.
-        val headers = split(lines.first().removePrefix("\uFEFF"), delimiter).map { normalize(it) }
+        val first = lines.first().removePrefix("\uFEFF")
+        val delimiter = if (first.count { it == ';' } > first.count { it == ',' }) ';' else ','
+        val headers = split(first, delimiter).map { normalize(it) }
 
-        fun index(vararg names: String) = headers.indexOfFirst { header ->
-            names.any { normalize(it) == header }
+        fun findHeader(vararg aliases: String): Int {
+            val normalizedAliases = aliases.map { normalize(it) }
+            return headers.indexOfFirst { header ->
+                normalizedAliases.any { alias -> header == alias || header.startsWith("$alias ") }
+            }
         }
 
-        val dateI = index("data", "date", "dia")
-        val clicksI = index("cliques", "clicks", "visitas")
-        val ordersI = index("pedidos", "orders")
-        val itemsI = index("itens", "itens vendidos", "items", "produtos")
-        val salesI = index("vendas", "valor vendido", "valor do pedido", "sales", "gmv")
-        val commissionI = index("comissao", "comissoes", "comissao est", "commission")
+        val dateI = findHeader("data", "date", "dia")
+        val clicksI = findHeader("cliques", "clicks", "visitas")
+        val ordersI = findHeader("pedidos", "orders")
+        val itemsI = findHeader("itens vendidos", "itens", "items", "produtos")
+        val salesI = findHeader("valor do pedido", "valor vendido", "vendas", "sales", "gmv")
+        val commissionI = findHeader("comissao est", "comissao", "comissoes", "commission")
+        val newBuyersI = findHeader("novos compradores", "new buyers", "novos clientes")
 
         if (dateI < 0) throw IllegalArgumentException("Não encontrei a coluna Data.")
-        if (lines.size < 2) return emptyList()
+        if (clicksI < 0 || ordersI < 0 || itemsI < 0) {
+            throw IllegalArgumentException("O CSV não contém todas as colunas de cliques, pedidos e itens vendidos.")
+        }
+        if (salesI < 0 || commissionI < 0) {
+            throw IllegalArgumentException("Não reconheci as colunas de vendas e comissão deste relatório.")
+        }
 
         return lines.drop(1).mapNotNull { line ->
             val cells = split(line, delimiter)
             fun value(i: Int) = if (i >= 0) cells.getOrNull(i).orEmpty().trim().trim('"') else ""
-
             fun number(i: Int): Double {
-                val raw = value(i).replace("R$", "").replace(" ", "")
+                val raw = value(i).replace("R$", "").replace(" ", "").replace("%", "")
                 val normalized = when {
                     raw.contains(",") && raw.contains(".") -> raw.replace(".", "").replace(",", ".")
                     raw.contains(",") -> raw.replace(",", ".")
@@ -43,7 +50,6 @@ object CsvImporter {
                 }
                 return normalized.toDoubleOrNull() ?: 0.0
             }
-
             val date = value(dateI)
             if (date.isBlank()) null else DailyMetric(
                 date = date,
@@ -51,19 +57,16 @@ object CsvImporter {
                 orders = number(ordersI).toInt(),
                 items = number(itemsI).toInt(),
                 sales = number(salesI),
-                commission = number(commissionI)
+                commission = number(commissionI),
+                newBuyers = number(newBuyersI).toInt()
             )
         }
     }
 
     private fun normalize(value: String): String {
-        val withoutBom = value.replace("\uFEFF", "")
-        val unaccented = Normalizer.normalize(withoutBom.trim().lowercase(), Normalizer.Form.NFD)
+        val unaccented = Normalizer.normalize(value.replace("\uFEFF", "").trim().lowercase(), Normalizer.Form.NFD)
             .replace(Regex("\\p{Mn}+"), "")
-        return unaccented
-            .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
-            .trim()
-            .replace(Regex("\\s+"), " ")
+        return unaccented.replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim().replace(Regex("\\s+"), " ")
     }
 
     private fun split(line: String, delimiter: Char): List<String> {
@@ -75,17 +78,11 @@ object CsvImporter {
             val ch = line[i]
             if (ch == '"') {
                 if (quoted && i + 1 < line.length && line[i + 1] == '"') {
-                    cell.append('"')
-                    i++
-                } else {
-                    quoted = !quoted
-                }
+                    cell.append('"'); i++
+                } else quoted = !quoted
             } else if (ch == delimiter && !quoted) {
-                out += cell.toString()
-                cell.setLength(0)
-            } else {
-                cell.append(ch)
-            }
+                out += cell.toString(); cell.setLength(0)
+            } else cell.append(ch)
             i++
         }
         out += cell.toString()
