@@ -13,6 +13,10 @@ import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -31,10 +35,18 @@ private val green = Color(0xFF36D399)
 
 @Composable
 fun DashboardScreen(rows: List<DailyMetric>, onImport: () -> Unit, onExport: () -> Unit, error: String?, onDismissError: () -> Unit) {
+    var selectedRange by remember { mutableStateOf("30 dias") }
+    var selectedChart by remember { mutableStateOf("Comissão") }
+    val periodRows = when (selectedRange) {
+        "7 dias" -> rows.takeLast(7)
+        "14 dias" -> rows.takeLast(14)
+        "30 dias" -> rows.takeLast(30)
+        else -> rows
+    }
     val total = AffiliateSummary(
-        clicks = rows.sumOf { it.clicks }, orders = rows.sumOf { it.orders },
-        items = rows.sumOf { it.items }, sales = rows.sumOf { it.sales },
-        commission = rows.sumOf { it.commission }
+        clicks = periodRows.sumOf { it.clicks }, orders = periodRows.sumOf { it.orders },
+        items = periodRows.sumOf { it.items }, sales = periodRows.sumOf { it.sales },
+        commission = periodRows.sumOf { it.commission }
     )
     Scaffold(containerColor = Color(0xFF0B1220)) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding).padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -54,6 +66,14 @@ fun DashboardScreen(rows: List<DailyMetric>, onImport: () -> Unit, onExport: () 
                     Spacer(Modifier.height(6.dp))
                     Text(error, color = Color(0xFFFF8A8A))
                     TextButton(onClick = onDismissError) { Text("Fechar") }
+                }
+            }
+            item {
+                SectionTitle("PERÍODO ANALISADO")
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    listOf("7 dias", "14 dias", "30 dias", "Tudo").forEach { range ->
+                        FilterChip(selected = selectedRange == range, onClick = { selectedRange = range }, label = { Text(range, fontSize = 11.sp) })
+                    }
                 }
             }
             item { SectionTitle("RESUMO DO PERÍODO") }
@@ -80,8 +100,8 @@ fun DashboardScreen(rows: List<DailyMetric>, onImport: () -> Unit, onExport: () 
                     Column(Modifier.padding(16.dp)) {
                         Text("Leitura do desempenho", color = Color.White, fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.height(8.dp))
-                        val bestDay = rows.maxByOrNull { it.commission }
-                        Text(if (rows.isEmpty()) "Importe seus relatórios para receber análises automáticas." else "Você vendeu ${total.items} itens em ${rows.size} registros. Seu melhor dia em comissão foi ${bestDay?.date ?: "-"}, com ${br.format(bestDay?.commission ?: 0.0)}.", color = muted, fontSize = 13.sp)
+                        val bestDay = periodRows.maxByOrNull { it.commission }
+                        Text(if (periodRows.isEmpty()) "Importe seus relatórios para receber análises automáticas." else "Você vendeu ${total.items} itens em ${periodRows.size} registros. Seu melhor dia em comissão foi ${bestDay?.date ?: "-"}, com ${br.format(bestDay?.commission ?: 0.0)}.", color = muted, fontSize = 13.sp)
                         Spacer(Modifier.height(8.dp))
                         Text(if (total.clicks == 0) "Ainda não há cliques suficientes para calcular a conversão." else if (total.conversionRate >= 3.0) "Sua conversão está acima de 3%. Continue monitorando a qualidade dos produtos e conteúdos." else "Acompanhe a conversão e teste chamadas, produtos e vídeos diferentes para melhorar o resultado.", color = Color(0xFFB9C9DF), fontSize = 12.sp)
                     }
@@ -99,10 +119,22 @@ fun DashboardScreen(rows: List<DailyMetric>, onImport: () -> Unit, onExport: () 
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF141F31)), shape = RoundedCornerShape(18.dp)) {
                     Column(Modifier.padding(16.dp)) {
-                        Text("Evolução diária de comissão", color = Color.White, fontWeight = FontWeight.SemiBold)
-                        Spacer(Modifier.height(12.dp))
-                        if (rows.isEmpty()) Text("Importe um CSV para visualizar seus resultados reais.", color = muted, fontSize = 13.sp)
-                        else SimpleLineChart(rows.takeLast(14).map { it.commission })
+                        Text("Evolução diária", color = Color.White, fontWeight = FontWeight.SemiBold)
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            listOf("Comissão", "Vendas", "Cliques", "Pedidos").forEach { metric ->
+                                FilterChip(selected = selectedChart == metric, onClick = { selectedChart = metric }, label = { Text(metric, fontSize = 10.sp) })
+                            }
+                        }
+                        if (periodRows.isEmpty()) Text("Importe um CSV para visualizar seus resultados reais.", color = muted, fontSize = 13.sp)
+                        else {
+                            val values = periodRows.map { r -> when (selectedChart) {
+                                "Vendas" -> r.sales
+                                "Cliques" -> r.clicks.toDouble()
+                                "Pedidos" -> r.orders.toDouble()
+                                else -> r.commission
+                            } }
+                            SimpleLineChart(values)
+                        }
                     }
                 }
             }
@@ -110,8 +142,8 @@ fun DashboardScreen(rows: List<DailyMetric>, onImport: () -> Unit, onExport: () 
                 Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF141F31)), shape = RoundedCornerShape(18.dp)) {
                     Column(Modifier.padding(16.dp)) {
                         Text("Últimos registros", color = Color.White, fontWeight = FontWeight.SemiBold)
-                        if (rows.isEmpty()) Text("Nenhum relatório importado ainda.", color = muted, fontSize = 13.sp)
-                        rows.takeLast(7).reversed().forEach { r ->
+                        if (periodRows.isEmpty()) Text("Nenhum relatório importado ainda.", color = muted, fontSize = 13.sp)
+                        periodRows.takeLast(7).reversed().forEach { r ->
                             Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text(r.date, color = muted, fontSize = 12.sp)
                                 Text(br.format(r.commission), color = green, fontWeight = FontWeight.SemiBold)
