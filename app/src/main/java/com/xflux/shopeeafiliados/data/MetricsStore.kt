@@ -12,7 +12,8 @@ class MetricsStore(context: Context) {
         return (0 until array.length()).map { i ->
             val o = array.getJSONObject(i)
             DailyMetric(o.optString("date"), o.optInt("clicks"), o.optInt("orders"),
-                o.optInt("items"), o.optDouble("sales"), o.optDouble("commission"))
+                o.optInt("items"), o.optDouble("sales"), o.optDouble("commission"),
+                o.optInt("newBuyers"))
         }
     }
 
@@ -21,7 +22,8 @@ class MetricsStore(context: Context) {
         rows.forEach { r ->
             array.put(JSONObject().put("date", r.date).put("clicks", r.clicks)
                 .put("orders", r.orders).put("items", r.items)
-                .put("sales", r.sales).put("commission", r.commission))
+                .put("sales", r.sales).put("commission", r.commission)
+                .put("newBuyers", r.newBuyers))
         }
         prefs.edit().putString("daily", array.toString()).apply()
     }
