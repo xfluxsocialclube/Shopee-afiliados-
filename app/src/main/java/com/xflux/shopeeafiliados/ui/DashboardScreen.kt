@@ -1,0 +1,142 @@
+package com.xflux.shopeeafiliados.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AddChart
+import androidx.compose.material.icons.filled.CloudUpload
+import androidx.compose.material.icons.filled.Insights
+import androidx.compose.material.icons.filled.Payments
+import androidx.compose.material.icons.filled.ShoppingBag
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.xflux.shopeeafiliados.data.AffiliateSummary
+import com.xflux.shopeeafiliados.data.DailyMetric
+import java.text.NumberFormat
+import java.util.Locale
+
+private val br = NumberFormat.getCurrencyInstance(Locale("pt", "BR"))
+private val muted = Color(0xFF9EACC2)
+private val green = Color(0xFF36D399)
+
+@Composable
+fun DashboardScreen(rows: List<DailyMetric>, onImport: () -> Unit, error: String?, onDismissError: () -> Unit) {
+    val total = AffiliateSummary(
+        clicks = rows.sumOf { it.clicks }, orders = rows.sumOf { it.orders },
+        items = rows.sumOf { it.items }, sales = rows.sumOf { it.sales },
+        commission = rows.sumOf { it.commission }
+    )
+    Scaffold(containerColor = Color(0xFF0B1220)) { padding ->
+        LazyColumn(Modifier.fillMaxSize().padding(padding).padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            item {
+                Spacer(Modifier.height(18.dp))
+                Text("XFLUX", color = Color(0xFF4B91FF), fontSize = 13.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
+                Text("Shopee Afiliados", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+                Text("Seu desempenho, em um só lugar.", color = muted, fontSize = 13.sp)
+                Spacer(Modifier.height(8.dp))
+                Button(onClick = onImport, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                    Icon(Icons.Default.CloudUpload, null); Spacer(Modifier.width(8.dp)); Text("IMPORTAR RELATÓRIO CSV")
+                }
+                if (error != null) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(error, color = Color(0xFFFF8A8A))
+                    TextButton(onClick = onDismissError) { Text("Fechar") }
+                }
+            }
+            item { SectionTitle("RESUMO DO PERÍODO") }
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    MetricCard("Comissão", br.format(total.commission), Icons.Default.Payments, Modifier.weight(1f), green)
+                    MetricCard("Vendas", br.format(total.sales), Icons.Default.ShoppingBag, Modifier.weight(1f), Color(0xFF65A8FF))
+                }
+            }
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    MetricCard("Cliques", total.clicks.toString(), Icons.Default.Insights, Modifier.weight(1f), Color(0xFF38BDF8))
+                    MetricCard("Pedidos", total.orders.toString(), Icons.Default.AddChart, Modifier.weight(1f), Color(0xFFFFC46B))
+                }
+            }
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF141F31)), shape = RoundedCornerShape(18.dp)) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text("Conversão", color = muted, fontSize = 13.sp)
+                        Text(String.format(Locale("pt", "BR"), "%.2f%%", total.conversionRate), color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                        Text("Pedidos ÷ cliques", color = muted, fontSize = 11.sp)
+                    }
+                }
+            }
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF141F31)), shape = RoundedCornerShape(18.dp)) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text("Evolução diária de comissão", color = Color.White, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.height(12.dp))
+                        if (rows.isEmpty()) Text("Importe um CSV para visualizar seus resultados reais.", color = muted, fontSize = 13.sp)
+                        else SimpleLineChart(rows.takeLast(14).map { it.commission })
+                    }
+                }
+            }
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF141F31)), shape = RoundedCornerShape(18.dp)) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text("Últimos registros", color = Color.White, fontWeight = FontWeight.SemiBold)
+                        if (rows.isEmpty()) Text("Nenhum relatório importado ainda.", color = muted, fontSize = 13.sp)
+                        rows.takeLast(7).reversed().forEach { r ->
+                            Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(r.date, color = muted, fontSize = 12.sp)
+                                Text(br.format(r.commission), color = green, fontWeight = FontWeight.SemiBold)
+                            }
+                            HorizontalDivider(color = Color(0xFF26354B))
+                        }
+                    }
+                }
+            }
+            item { Text("Os valores exibidos vêm dos arquivos importados. Ainda não há conexão oficial automática com a Shopee.", color = muted, fontSize = 11.sp); Spacer(Modifier.height(20.dp)) }
+        }
+    }
+}
+
+@Composable private fun SectionTitle(value: String) {
+    Text(value, color = Color(0xFF91A5C2), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+}
+
+@Composable private fun MetricCard(title: String, value: String, icon: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier, accent: Color) {
+    Card(modifier, colors = CardDefaults.cardColors(containerColor = Color(0xFF141F31)), shape = RoundedCornerShape(18.dp)) {
+        Column(Modifier.padding(14.dp)) {
+            Icon(icon, null, tint = accent)
+            Spacer(Modifier.height(10.dp))
+            Text(title, color = muted, fontSize = 12.sp)
+            Text(value, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable private fun SimpleLineChart(values: List<Double>) {
+    Canvas(Modifier.fillMaxWidth().height(130.dp)) {
+        if (values.isEmpty()) return@Canvas
+        val max = (values.maxOrNull() ?: 0.0).coerceAtLeast(1.0)
+        val min = values.minOrNull() ?: 0.0
+        val range = (max - min).coerceAtLeast(1.0)
+        val path = Path()
+        values.forEachIndexed { i, v ->
+            val x = if (values.size == 1) size.width / 2 else i * size.width / (values.size - 1)
+            val y = size.height - ((v - min) / range * (size.height - 16)).toFloat() - 8
+            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        drawPath(path, Color(0xFF4B91FF), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 4f))
+        for (i in values.indices) {
+            val x = if (values.size == 1) size.width / 2 else i * size.width / (values.size - 1)
+            val y = size.height - ((values[i] - min) / range * (size.height - 16)).toFloat() - 8
+            drawCircle(Color(0xFF36D399), 4f, Offset(x, y))
+        }
+    }
+}
